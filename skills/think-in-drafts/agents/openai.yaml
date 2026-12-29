@@ -1,0 +1,4 @@
+interface:
+  display_name: "再磨一稿 · Think in Drafts"
+  short_description: "从指南拆解到课题分写，核对研究目标、技术路线、考核证据与多单位分工"
+  default_prompt: "请用 $think-in-drafts 阅读这份指南，给出课题划分、指标核对表和最值得先确认的条件。"

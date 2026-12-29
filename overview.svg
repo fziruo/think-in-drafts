@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="440" viewBox="0 0 1100 440"><title>课题分工与交付</title><rect width="1100" height="440" fill="white"/><defs><marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8Z" fill="#295754"/></marker></defs>
+<rect x="0" y="12" width="1100" height="43" fill="none" stroke="none"/>
+<text x="550.0" y="42.68" text-anchor="middle" font-family="sans-serif" font-size="27" font-weight="700" fill="#173734">课题分工与交付</text>
+<rect x="0" y="55" width="1100" height="32" fill="none" stroke="none"/>
+<text x="550.0" y="76.78" text-anchor="middle" font-family="sans-serif" font-size="17" font-weight="400" fill="#53666A">按交付物区分识别、定位与现场复核</text>
+<rect x="40" y="114" width="260" height="176" fill="#F3F8F7" stroke="#49716E"/>
+<rect x="40" y="114" width="260" height="40" fill="#215451" stroke="none"/>
+<text x="170.0" y="140.12" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">课题一</text>
+<rect x="40" y="163" width="260" height="42" fill="none" stroke="none"/>
+<text x="170.0" y="191.82" text-anchor="middle" font-family="sans-serif" font-size="23" font-weight="700" fill="#173734">缺陷识别</text>
+<rect x="40" y="209" width="260" height="30" fill="none" stroke="none"/>
+<text x="170.0" y="230.46" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="400" fill="#173734">输出图像坐标</text>
+<rect x="40" y="240" width="260" height="30" fill="none" stroke="none"/>
+<text x="170.0" y="261.46" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="400" fill="#173734">记录采集时刻</text>
+<rect x="420" y="114" width="260" height="176" fill="#F3F8F7" stroke="#49716E"/>
+<rect x="420" y="114" width="260" height="40" fill="#215451" stroke="none"/>
+<text x="550.0" y="140.12" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">课题二</text>
+<rect x="420" y="163" width="260" height="42" fill="none" stroke="none"/>
+<text x="550.0" y="191.82" text-anchor="middle" font-family="sans-serif" font-size="23" font-weight="700" fill="#173734">位置配准</text>
+<rect x="420" y="209" width="260" height="30" fill="none" stroke="none"/>
+<text x="550.0" y="230.46" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="400" fill="#173734">换算卷材位置</text>
+<rect x="420" y="240" width="260" height="30" fill="none" stroke="none"/>
+<text x="550.0" y="261.46" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="400" fill="#173734">控制实物标记</text>
+<rect x="800" y="114" width="260" height="176" fill="#F3F8F7" stroke="#49716E"/>
+<rect x="800" y="114" width="260" height="40" fill="#215451" stroke="none"/>
+<text x="930.0" y="140.12" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">现场验证</text>
+<rect x="800" y="163" width="260" height="42" fill="none" stroke="none"/>
+<text x="930.0" y="191.82" text-anchor="middle" font-family="sans-serif" font-size="23" font-weight="700" fill="#173734">实物复核</text>
+<rect x="800" y="209" width="260" height="30" fill="none" stroke="none"/>
+<text x="930.0" y="230.46" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="400" fill="#173734">匹配独立参照</text>
+<rect x="800" y="240" width="260" height="30" fill="none" stroke="none"/>
+<text x="930.0" y="261.46" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="400" fill="#173734">归集异常卷段</text>
+<polyline points="300,202 420,202" fill="none"  stroke="#295754" stroke-width="2" marker-end="url(#tip)"/>
+<rect x="300" y="163" width="120" height="32" fill="none" stroke="none"/>
+<text x="360.0" y="184.44" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="400" fill="#173734">候选清单</text>
+<polyline points="680,202 800,202" fill="none"  stroke="#295754" stroke-width="2" marker-end="url(#tip)"/>
+<rect x="680" y="163" width="120" height="32" fill="none" stroke="none"/>
+<text x="740.0" y="184.44" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="400" fill="#173734">标记位置</text>
+<polyline points="930,290 930,346 170,346 170,290" fill="none" stroke-dasharray="7 5" stroke="#295754" stroke-width="2" marker-end="url(#tip)"/>
+<rect x="186" y="355" width="728" height="41" fill="none" stroke="none"/>
+<text x="550.0" y="381.62" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="400" fill="#295754">按卷号返回漏标与错位样本，复核识别和配准偏差</text>
+</svg>
