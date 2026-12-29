@@ -40,6 +40,6 @@
 
 ## 验证与维护
 
-写作变化用[三道独立试题](tests/writing_cases.md)检查表注、成稿和跨表冲突。工具与文件结构在仓库根目录执行 `python -m unittest discover -s tests -v`。测试使用临时生成的文档，未安装 pypdf 时跳过 PDF 用例。提交新例子请用虚构材料，不提交真实项目文本、截图或修订历史。新增写法应能说明哪个具体判断会因此改变。
+写作变化用[五道写作试题](tests/writing_cases.md)检查表注、成稿和跨表冲突。工具与文件结构在仓库根目录执行 `python -m unittest discover -s tests -v`。测试使用临时生成的文档，未安装 pypdf 时跳过 PDF 用例。提交新例子请用虚构材料，不提交真实项目文本、截图或修订历史。新增写法应能说明哪个具体判断会因此改变。
 
 许可见 [LICENSE](LICENSE)。
