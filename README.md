@@ -24,6 +24,8 @@
 
 仓库中的 [skills/think-in-drafts](skills/think-in-drafts) 是可独立复制的技能目录。将该目录整体放入本机 Codex 的技能目录，例如 `~/.codex/skills/think-in-drafts/`。启动新会话后用 `$think-in-drafts` 调用。维护者可以让本机安装目录链接到仓库中的技能目录，直接使用这份源码。已有同名目录时先核对内容，避免误覆盖。也可在支持读取本地文件的助手中直接指定 [SKILL.md](skills/think-in-drafts/SKILL.md) 的路径。
 
+要直接放进模板的文字，可指定“给成稿”。要看改动，给出底稿并指定“标改”。涉及长期合稿时沿用项目已有确认记录，口径表留在本地项目目录。自由探索类申请按当期模板取用写作方法。
+
 核心写作无需额外 Python 包。可选的 DOCX 检索脚本仅用 Python 标准库，PDF 文字比对另需 `pypdf`。在 Python 3.11 环境可执行 `python -m pip install "pypdf>=6,<7"`。脚本参数和能力边界见[实施与交付](skills/think-in-drafts/references/review.md)。
 
 ## 分工、路线和进度图怎样分开画
@@ -38,6 +40,6 @@
 
 ## 验证与维护
 
-在仓库根目录执行 `python -m unittest discover -s tests -v`。测试使用临时生成的文档，未安装 pypdf 时跳过 PDF 用例。提交新例子请用虚构材料，不提交真实项目文本、截图或修订历史。新增写法应能说明哪个具体判断会因此改变。
+写作变化用[三道独立试题](tests/writing_cases.md)检查表注、成稿和跨表冲突。工具与文件结构在仓库根目录执行 `python -m unittest discover -s tests -v`。测试使用临时生成的文档，未安装 pypdf 时跳过 PDF 用例。提交新例子请用虚构材料，不提交真实项目文本、截图或修订历史。新增写法应能说明哪个具体判断会因此改变。
 
 许可见 [LICENSE](LICENSE)。

@@ -26,6 +26,8 @@ class PackageTests(unittest.TestCase):
                 continue
             reached.add(src)
             for link in re.findall(r"\]\(([^)]+)\)", src.read_text("utf8")):
+                if link.startswith("https://") and "cases" in src.parts:
+                    continue
                 dst = (src.parent / link).resolve()
                 self.assertTrue(dst.is_relative_to(SKILL) and dst.is_file(), link)
                 if dst.suffix == ".md":
@@ -75,6 +77,13 @@ class PackageTests(unittest.TestCase):
         labels = [c.get("value") for c in pages[0].iter("mxCell") if c.get("value")]
         texts = [t.text for t in ET.parse(ROOT / "overview.svg").findall(".//{*}text")]
         self.assertCountEqual(texts, labels)
+        for bar in ["activity3", "activity4"]:
+            self.assertIn("dashed=1", pages[2].find(f".//mxCell[@id='{bar}']").get("style"))
+        self.assertIsNotNone(pages[2].find(".//mxCell[@source='activity2'][@target='activity3']"))
+        for page in pages:
+            for vertex in page.findall(".//mxCell[@vertex='1']"):
+                if vertex.get("value"):
+                    self.assertIn("fontFamily=", vertex.get("style"))
 
 
 class ToolTests(unittest.TestCase):
@@ -114,11 +123,65 @@ class ToolTests(unittest.TestCase):
     def test_invalid_docx(self):
         self.cli("locate_claim", "absent.docx", "-k", "score", status=1)
 
+    def test_all_keys_across_cells_and_vertical_inheritance(self):
+        f = self.tmp / "多条件.docx"
+        rows = "".join(f"""
+            <tr><tc><tcPr><vMerge w:val="restart"/></tcPr>
+            <p><t>{'甲' * 32}{name}</t></p></tc><tc><p><t>规模</t></p></tc></tr>
+            <tr><tc><tcPr><vMerge/></tcPr></tc><tc><p><t>时延</t></p></tc></tr>"""
+                       for name in ("东区", "西区"))
+        with ZipFile(f, "w") as z:
+            z.writestr("word/document.xml",
+                       f'<document xmlns="urn:w" xmlns:w="urn:w"><body><tbl>{rows}</tbl></body></document>')
+        result = self.cli("locate_claim", f, "-k", "东区", "-k", "时延", "--all")
+        self.assertIn("[表1行2]", result)
+        self.assertEqual(result.count("[表"), 1)
+        for key in ("承接行", "东区时延", "东区规模"):
+            self.assertIn("命中 0", self.cli("locate_claim", f, "-k", key, "--all"))
+        self.assertIn("命中 1", self.cli("locate_claim", f, "-k", "东区"))
+
+    def test_optional_comments(self):
+        f = self.tmp / "意见.docx"
+        with ZipFile(f, "w") as z:
+            z.writestr("word/document.xml", """<document xmlns="urn:w" xmlns:w="urn:w"><body>
+                <p><commentRangeStart w:id="4"/><t>正文</t></p>
+                <p><commentRangeEnd w:id="4"/><commentReference w:id="4"/></p></body></document>""")
+            z.writestr("word/comments.xml", """<comments xmlns="urn:w" xmlns:w="urn:w">
+                <comment w:id="4"><p><t>核对成本</t></p></comment>
+                <comment w:id="9"><p><t>核对责任</t></p></comment></comments>""")
+        before = f.read_bytes()
+        self.assertIn("命中 0", self.cli("locate_claim", f, "-k", "核对"))
+        out = self.cli("locate_claim", f, "-k", "核对", "--include-comments")
+        self.assertIn("批注4 · 段1、段2", out)
+        self.assertIn("批注9 · 未定位", out)
+        self.assertIn("命中 0", self.cli("locate_claim", f, "-k", "核对", "-k", "正文",
+                                        "--all", "--include-comments"))
+        self.assertEqual(before, f.read_bytes())
+
+    def test_no_optional_dependency_and_utf8(self):
+        for name, args, code, term in [
+            ("compare_guides", ["--help"], 0, "物理页"),
+            ("compare_guides", ["a.pdf", "b.pdf"], 2, "pip install"),
+            ("locate_claim", ["𠀀.docx", "-k", "核"], 1, "𠀀.docx"),
+        ]:
+            r = subprocess.run([sys.executable, "-S", str(SKILL / "scripts" / (name + ".py")), *args],
+                               capture_output=True, encoding="utf8", timeout=20, cwd=self.tmp,
+                               env=dict(os.environ, PYTHONIOENCODING="gbk"))
+            self.assertEqual(r.returncode, code)
+            self.assertIn(term, r.stdout + r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
+
     def make_pdf(self, path, text):
         from pypdf import PdfWriter
-        from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
         w = PdfWriter()
-        page = w.add_blank_page(400, 400)
+        for value in text if isinstance(text, list) else [text]:
+            page = w.add_blank_page(400, 400)
+            self.add_text(page, value)
+        w.write(str(path))
+
+    @staticmethod
+    def add_text(page, text):
+        from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
         if text:
             font = DictionaryObject({NameObject("/Type"): NameObject("/Font"),
                                      NameObject("/Subtype"): NameObject("/Type1"),
@@ -129,7 +192,53 @@ class ToolTests(unittest.TestCase):
             stream = DecodedStreamObject()
             stream.set_data(f"BT /F1 12 Tf 20 200 Td ({text}) Tj ET".encode())
             page[NameObject("/Contents")] = stream
-        w.write(str(path))
+
+    @unittest.skipUnless(importlib.util.find_spec("pypdf"), "pypdf optional")
+    def test_zip_encodings(self):
+        pdf, z = self.tmp / "a.pdf", self.tmp / "a.zip"
+        self.make_pdf(pdf, "same")
+        name = "申报指南.pdf"
+        raw = name.encode("gb18030")
+        placeholder = "a" * (len(raw) - 4) + ".pdf"
+        for file, legacy in [(name, False), (placeholder, True)]:
+            with ZipFile(z, "w") as archive:
+                archive.write(pdf, "dir/" + file)
+            if legacy:
+                z.write_bytes(z.read_bytes().replace(placeholder.encode(), raw))
+            before = z.read_bytes()
+            for key in (name, ".pdf"):
+                self.assertIn("未见差异", self.cli("compare_guides", pdf, z, "--member", key))
+            self.cli("compare_guides", pdf, z, "--member", "缺失", status=2)
+            self.assertEqual(before, z.read_bytes())
+
+    @unittest.skipUnless(importlib.util.find_spec("pypdf"), "pypdf optional")
+    def test_header_filter_and_reflow(self):
+        a, b = self.tmp / "a.pdf", self.tmp / "b.pdf"
+        self.make_pdf(a, ["page1", "page1 limit90"])
+        self.make_pdf(b, ["page2", "page2 limit91"])
+        out = self.cli("compare_guides", a, b, "--ignore-regex", "page[0-9]", "--reflow", status=2)
+        self.assertIn("A=1，B=1", out)
+        self.assertIn("A=0，B=0", out)
+        self.assertIn("差异线索", out)
+        self.assertIn("不推断重排", out)
+        self.cli("compare_guides", a, b, "--ignore-regex", "(", status=2)
+        self.make_pdf(a, ["abc", "def"])
+        self.make_pdf(b, ["abcd", "ef"])
+        out = self.cli("compare_guides", a, b, "--reflow")
+        self.assertIn("拼接后提取文字相同", out)
+        self.assertIn("差异线索", out)
+        self.make_pdf(b, ["abcd", "eg"])
+        self.assertIn("仍有差异", self.cli("compare_guides", a, b, "--reflow"))
+
+    @unittest.skipUnless(importlib.util.find_spec("pypdf"), "pypdf optional")
+    def test_shift_and_missing_page(self):
+        a, b = self.tmp / "a.pdf", self.tmp / "b.pdf"
+        self.make_pdf(a, ["a" * 50, "b" * 50, "c" * 50])
+        self.make_pdf(b, ["x" * 50, "a" * 50, "b" * 50])
+        self.assertIn("可能有顺延", self.cli("compare_guides", a, b, "--reflow"))
+        self.assertIn("不推断重排", self.cli("compare_guides", a, b, "--reflow", "--pages", "1,3"))
+        self.make_pdf(b, ["a" * 50, "b" * 50])
+        self.assertIn("缺页", self.cli("compare_guides", a, b, "--reflow", status=2))
 
     @unittest.skipUnless(importlib.util.find_spec("pypdf"), "pypdf optional")
     def test_pdf_diff_and_zip(self):

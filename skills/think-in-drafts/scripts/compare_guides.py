@@ -4,12 +4,10 @@ import argparse
 import difflib
 import io
 import logging
-from pathlib import Path
 import re
 import sys
 import zipfile
-
-from pypdf import PdfReader
+from pathlib import Path
 
 
 def page_numbers(spec, last):
@@ -27,24 +25,47 @@ def page_numbers(spec, last):
     return sorted(result)
 
 
-def second_reader(path, member):
+def member_names(entry):
+    yield entry.filename
+    if not entry.flag_bits & 0x800:
+        try:
+            yield entry.filename.encode("cp437").decode("gb18030")
+        except UnicodeError:
+            pass
+
+
+def second_reader(path, member, reader):
     if path.suffix.lower() == ".pdf" and member is None:
-        return PdfReader(path)
+        return reader(path)
     if path.suffix.lower() != ".zip" or not member or not member.strip():
         raise ValueError("第二项限 PDF 或 ZIP，且仅 ZIP 必须指定 --member")
     with zipfile.ZipFile(path) as archive:
         matches = [entry for entry in archive.infolist()
                    if entry.filename.lower().endswith(".pdf")
-                   and member in entry.filename.rsplit("/", 1)[-1]]
+                   and any(member in name.rsplit("/", 1)[-1] for name in member_names(entry))]
         if len(matches) != 1:
             raise ValueError(f"ZIP 中匹配到 {len(matches)} 个 PDF，需要唯一匹配")
-        return PdfReader(io.BytesIO(archive.read(matches[0])))
+        return reader(io.BytesIO(archive.read(matches[0])))
 
 
-def extract(page, ignore):
+def extract(page, ignore, patterns):
     lines = (page.extract_text() or "").splitlines()
-    # 只删除用户指定的完整行，保留大小写、全半角和所有非空白符号。
-    return "".join("".join(line.split()) for line in lines if line not in ignore)
+    keep = [line for line in lines if line not in ignore
+            and not any(pattern.fullmatch(line) for pattern in patterns)]
+    return "".join("".join(line.split()) for line in keep), len(lines) - len(keep)
+
+
+def reflow_hint(pages_a, pages_b):
+    # 只为连续、完整且可读的区间提示重排。保留上面的原始页定位。
+    if "".join(pages_a) == "".join(pages_b):
+        print("所选连续页拼接后提取文字相同。若逐页有差异，可能是重新分页。")
+        return
+    print("所选连续页拼接后提取文字仍有差异。")
+    for i, a in enumerate(pages_a):
+        for j in (i - 1, i + 1):
+            if 0 <= j < len(pages_b) and len(a) >= 40 and a == pages_b[j] and a != pages_b[i]:
+                print("相邻页出现相同整页文字，可能有顺延或重复，请回到物理页核对。")
+                return
 
 
 def snippet(s, left, right):
@@ -57,7 +78,16 @@ def snippet(s, left, right):
 def compare(args):
     if args.first.suffix.lower() != ".pdf":
         raise ValueError("第一项必须为独立 PDF")
-    a, b = PdfReader(args.first), second_reader(args.second, args.member)
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        print('PDF 比对需要 pypdf，请运行 python -m pip install "pypdf>=6,<7"', file=sys.stderr)
+        return 2
+    try:
+        patterns = [re.compile(p) for p in args.ignore_regex]
+    except re.error as exc:
+        raise ValueError(f"无效的整行正则表达式 {exc}") from exc
+    a, b = PdfReader(args.first), second_reader(args.second, args.member, PdfReader)
     na, nb = len(a.pages), len(b.pages)
     if not na or not nb:
         raise ValueError("存在空文档")
@@ -67,18 +97,28 @@ def compare(args):
     incomplete = na != nb
     if incomplete:
         print("页数不同，可能错位。")
+    selected_a, selected_b = [], []
+    readable = True
     for n in pages:
         if n > min(na, nb):
+            readable = False
             print(f"第 {n} 页 缺页，无法比较")
             continue
         pair = (a.pages[n - 1], b.pages[n - 1])
-        x, y = (extract(page, args.ignore_line) for page in pair)
+        (x, nx), (y, ny) = (extract(page, args.ignore_line, patterns) for page in pair)
+        if args.ignore_line or patterns:
+            print(f"第 {n} 页 过滤整行 A={nx}，B={ny}")
+        if args.reflow:
+            selected_a.append(x)
+            selected_b.append(y)
         if not x or not y:
             print(f"第 {n} 页 无可比较文本，请检查扫描件或 OCR")
+            readable = False
             incomplete = True
             continue
         if any(len(s) < 80 and len(page.images) for page, s in zip(pair, (x, y))):
             print(f"第 {n} 页 有图像且文字稀少，可能仅提取到水印或页码，须人工核验")
+            readable = False
             incomplete = True
             if x == y:
                 continue
@@ -93,6 +133,11 @@ def compare(args):
                 print(f"  A {snippet(x, i, j)}\n  B {snippet(y, k, l)}")
             if len(ops) > 20:
                 print("  仅显示前 20 处，请核对原页")
+    if args.reflow:
+        if readable and len(pages) > 1 and pages[-1] - pages[0] + 1 == len(pages):
+            reflow_hint(selected_a, selected_b)
+        else:
+            print("缺少连续且可读的多页区间，不推断重排。")
     return 2 if incomplete else 0
 
 
@@ -108,6 +153,9 @@ def main():
                         help="两边均忽略完全匹配的整行，含首尾空白。可重复，默认不过滤")
     parser.add_argument("--show-context", action="store_true",
                         help="输出差异前后各至多 12 字，可能含敏感信息，默认只报数量")
+    parser.add_argument("--ignore-regex", action="append", default=[], metavar="模式",
+                        help="按正则表达式匹配整行后忽略，可重复。只用已核实的页眉页脚模式")
+    parser.add_argument("--reflow", action="store_true", help="对连续多页追加拼接文字比较和相邻页错位提示")
     args = parser.parse_args()
     logging.getLogger("pypdf").setLevel(logging.ERROR)
     try:
@@ -120,4 +168,7 @@ def main():
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())
